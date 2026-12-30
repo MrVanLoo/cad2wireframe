@@ -208,7 +208,6 @@ function matchSeams(g, E, lone, corner, flat, sharp, length) {
 function findLettering(g, E) {
   const { P, face } = g, nf = face.reduce((m, f) => Math.max(m, f), 0) + 1;
   g.groups = [];
-  if (nf < 8) return null;
   const borders = Array.from({ length: nf }, () => []);
   for (let i = 0; i < E.count; i++) {
     const f1 = face[E.t1[i]], f2 = E.t2[i] >= 0 ? face[E.t2[i]] : -1;
@@ -236,7 +235,40 @@ function findLettering(g, E) {
     for (const { c } of all) for (const e of c.e) { const o = borders[f][3 * e + 2]; if (o >= 0 && groupOf[o] < 0 && o !== f && faceSize[o] < typical * 2.5) { groupOf[o] = group; queue.push(o); } }
     while (queue.length) { const o = queue.pop(); for (let k = 2; k < borders[o].length; k += 3) { const q = borders[o][k]; if (q >= 0 && q !== f && groupOf[q] < 0 && faceSize[q] < typical * 1.6) { groupOf[q] = group; queue.push(q); } } }
   }
+  findLooseLetters(g, borders, groupOf);
   return g.groups.length ? groupOf : null;
+}
+
+/**
+ * Some programs merge everything of one color. Colored letters then lie in a shape of their own, cut loose from the face
+ * around them. Three or more loose pieces of about the same size, close together and shaped like letters, are lettering.
+ */
+function findLooseLetters(g, borders, groupOf) {
+  const { P } = g, nf = borders.length, seen = new Uint8Array(nf), pieces = [];
+  for (let f = 0; f < nf; f++) {
+    if (seen[f]) continue;
+    const faces = [f], open = [];
+    seen[f] = 1;
+    for (let i = 0; i < faces.length; i++) { const l = borders[faces[i]]; for (let k = 0; k < l.length; k += 3) { const o = l[k + 2]; if (o < 0) open.push(l[k], l[k + 1]); else if (!seen[o]) { seen[o] = 1; faces.push(o); } } }
+    if (!open.length || groupOf[f] >= 0) continue; // a closed solid isn't a loose piece
+    let best = null;
+    for (const c of chain(open, 2)) if (c.v.length > 3 && c.v[0] === c.v[c.v.length - 1]) { const s = shape(P, c.v); if (!best || s.size > best.size) best = s; }
+    if (best && best.size < g.size * 0.35) pieces.push({ ...best, faces });
+  }
+  pieces.sort((a, b) => a.x - b.x);
+  const up = pieces.map((_, i) => i), root = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, words = new Map();
+  for (let i = 0; i < pieces.length; i++) for (let j = i + 1; j < pieces.length; j++) {
+    const a = pieces[i], b = pieces[j], near = 1.6 * a.size;
+    if (b.x - a.x > near) break;
+    if (Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < Math.min(near, 1.6 * b.size) && a.size < 2.5 * b.size && b.size < 2.5 * a.size) up[root(i)] = root(j);
+  }
+  pieces.forEach((p, i) => { const k = root(i), l = words.get(k); l ? l.push(p) : words.set(k, [p]); });
+  for (const word of words.values()) {
+    if (word.length < 3 || word.filter((p) => p.fill < 0.86).length < 2) continue;
+    const sizes = word.map((p) => p.size).sort((a, b) => a - b);
+    for (const p of word) for (const f of p.faces) groupOf[f] = g.groups.length;
+    g.groups.push(sizes[sizes.length >> 1]);
+  }
 }
 
 function box(P, list, step, used) {

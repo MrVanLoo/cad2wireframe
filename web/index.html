@@ -59,6 +59,17 @@
         <p id="look-hint">Open a file first. Your drawing will show up here.</p>
       </div>
       <div class="bench" id="bench" hidden>
+        <fieldset class="pens">
+          <legend>Line style</legend>
+          <div id="pens">
+            <button type="button" data-pen="geometric" aria-pressed="true"><img src="pens/geometric.svg" alt="" width="120" height="96" draggable="false">Geometric</button>
+            <button type="button" data-pen="pencil" aria-pressed="false"><img src="pens/pencil.svg" alt="" width="120" height="96" draggable="false">Pencil</button>
+            <button type="button" data-pen="ink" aria-pressed="false"><img src="pens/ink.svg" alt="" width="120" height="96" draggable="false">Ink</button>
+            <button type="button" data-pen="marker" aria-pressed="false"><img src="pens/marker.svg" alt="" width="120" height="96" draggable="false">Marker</button>
+            <button type="button" data-pen="drafting" aria-pressed="false"><img src="pens/drafting.svg" alt="" width="120" height="96" draggable="false">Drafting</button>
+            <button type="button" data-pen="shaded" aria-pressed="false"><img src="pens/shaded.svg" alt="" width="120" height="96" draggable="false">Shaded ink</button>
+          </div>
+        </fieldset>
         <div class="easel">
           <div class="paper" id="paper" tabindex="0" role="application" aria-describedby="look-hint">
             <img id="drawing" alt="" draggable="false">
@@ -74,17 +85,17 @@
           <fieldset>
             <legend>View</legend>
             <div class="choices" id="views">
-              <button type="button" data-yaw="-55" data-pitch="25">Three-quarter</button>
+              <button type="button" data-yaw="-55" data-pitch="25">From a corner</button>
               <button type="button" data-yaw="-90" data-pitch="0">Front</button>
               <button type="button" data-yaw="0" data-pitch="0">Side</button>
               <button type="button" data-yaw="-90" data-pitch="90">Top</button>
             </div>
           </fieldset>
           <fieldset>
-            <legend>Style</legend>
+            <legend>What to show</legend>
             <div class="choices" id="styles">
               <button type="button" data-style="bold" aria-pressed="true">Bold outline</button>
-              <button type="button" data-style="clean" aria-pressed="false">Clean</button>
+              <button type="button" data-style="clean" aria-pressed="false">Even lines</button>
               <button type="button" data-style="seethrough" aria-pressed="false">See-through</button>
             </div>
           </fieldset>
@@ -136,6 +147,7 @@
       </div>
       <div class="panel">
         <p><b>Not for cutting parts.</b> This drawing isn't to scale. To cut a part on a laser cutter or a router, make a drawing in Onshape, which keeps the real sizes.</p>
+        <p><b>Using a cutter or a pen plotter for stickers or art?</b> In Pencil, Ink and Shaded ink, every line is a thin filled shape, so the machine may trace both sides of it. Geometric and Marker draw each line as a single path.</p>
       </div>
     </section>
   </main>
