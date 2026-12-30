@@ -111,6 +111,45 @@ test('style, color, thickness and small parts all change the drawing', async ({ 
   await expect(page.locator('#hidden-count')).toHaveText(/^Hiding \d+ of 45 parts$/);
 });
 
+// Waits for the picture to change. (Saving again and again to find out fails: Chrome drops downloads that come too fast.)
+const changes = async (page, act) => {
+  const before = await page.locator('#drawing').getAttribute('src');
+  await act();
+  await expect.poll(() => page.locator('#drawing').getAttribute('src')).not.toBe(before);
+  await expect(page.locator('#drawing')).toHaveJSProperty('complete', true);
+};
+
+test('every line style can be picked, brings its own color, and saves', async ({ page }) => {
+  await page.click('#sample');
+  await drawn(page);
+  const seen = new Set([await svg(page)]);
+  for (const [pen, ink] of [['pencil', '#3f3f3f'], ['ink', '#111111'], ['marker', '#111111'], ['drafting', '#3a3a3a'], ['shaded', '#111111']]) {
+    await changes(page, () => page.click(`[data-pen="${pen}"]`));
+    await expect(page.locator('#color')).toHaveValue(ink);
+    expect(await page.locator('#drawing').evaluate((i) => i.naturalWidth)).toBeGreaterThan(500);
+    const now = await svg(page);
+    expect(now).toContain(`"${ink}"`);
+    seen.add(now);
+  }
+  expect(seen.size).toBe(6);
+  const png = await saved(page, '#save-png');
+  expect(png.bytes.subarray(1, 4).toString()).toBe('PNG');
+});
+
+test('a color the student picked stays when the line style changes', async ({ page }) => {
+  await page.click('#sample');
+  await drawn(page);
+  const first = await svg(page);
+  await changes(page, () => page.fill('#color', '#0050c8'));
+  await changes(page, () => page.click('[data-pen="pencil"]'));
+  await changes(page, () => page.click('[data-style="seethrough"]'));
+  expect(await svg(page)).toMatch(/id="hidden" fill="#0050c8"/);
+  await changes(page, () => page.click('[data-style="bold"]'));
+  await changes(page, () => page.fill('#color', '#111111'));
+  await changes(page, () => page.click('[data-pen="geometric"]'));
+  expect(await svg(page)).toBe(first);
+});
+
 test('a bad file gets a message, and the next file still works', async ({ page }) => {
   await page.setInputFiles('#file', file('part.step', new Uint8Array(10)));
   await expect(page.locator('#file-error')).toContainText('.step files yet');

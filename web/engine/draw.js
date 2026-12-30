@@ -231,7 +231,9 @@ export function draw(model, options = {}) {
 
   for (const kind of ['edge', 'thin', 'hidden']) paths[kind] = joinEnds(paths[kind], 1.5);
   lap('join');
-  return { paths, width: W / q, height: H / q, q, stats: { parts: placed.length, drawn: kept.length, triangles, ms } };
+  const tone = shades(D, W, H, q);
+  lap('shades');
+  return { paths, width: W / q, height: H / q, q, tone, stats: { parts: placed.length, drawn: kept.length, triangles, ms } };
 }
 
 /** Moves one part into the view. */
@@ -300,6 +302,21 @@ function contours(D, W, H, smallest) {
     out.push(m);
   }
   return out;
+}
+
+/**
+ * How much light each spot gets from the upper left, from the slope of the depth picture. `at(x, y)` takes drawing units
+ * and gives 1 (dark) to 255 (bright), or 0 where there is no model or the depth jumps.
+ */
+function shades(D, W, H, q) {
+  const step = 2 * q, w = Math.floor(W / step), h = Math.floor(H / step), raw = new Uint8Array(w * h), r = Math.max(1, Math.round(q)), light = [-0.52, -0.62, -0.59];
+  for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) {
+    const p = Math.round((j + 0.5) * step) * W + Math.round((i + 0.5) * step), z = D[p], a = D[p - r], b = D[p + r], c = D[p - r * W], d = D[p + r * W];
+    if (z > 1e8 || a > 1e8 || b > 1e8 || c > 1e8 || d > 1e8 || Math.abs(a + b - 2 * z) > r || Math.abs(c + d - 2 * z) > r) continue; // on an edge
+    const x = (b - a) / (2 * r), y = (d - c) / (2 * r), n = Math.hypot(x, y, 1); // the surface faces (x, y, -1)
+    raw[j * w + i] = Math.max(1, Math.min(255, Math.round((x * light[0] + y * light[1] - light[2]) / n * 255)));
+  }
+  return { at: (x, y) => { const i = Math.floor(x / 2), j = Math.floor(y / 2); return i >= 0 && j >= 0 && i < w && j < h ? raw[j * w + i] : 0; } };
 }
 
 /** Joins finished lines where exactly two ends meet. */

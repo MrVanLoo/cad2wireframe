@@ -1,4 +1,6 @@
 // Turns a drawing into SVG text. Lines that bend smoothly become curves.
+import { PENS, DRAW_WITH } from './pens.js';
+
 export const STYLES = {
   clean: { outline: 1.2, edge: 1.2, thin: 1.2 },
   bold: { outline: 3.8, edge: 1.7, thin: 1 },
@@ -12,10 +14,14 @@ export function paler(color, amount = 0.65) {
   return '#' + [1, 3, 5].map((i) => { const v = parseInt(color.slice(i, i + 2), 16); return Math.round(v + (185 - v) * amount).toString(16).padStart(2, '0'); }).join('');
 }
 
-/** `thickness` multiplies every line width. `color` is #rrggbb. */
-export function toSVG(drawing, { style = 'bold', color = '#111111', thickness = 1, title = 'Line drawing' } = {}) {
+/**
+ * `style` is what gets drawn: clean, bold or seethrough. `pen` is what it looks like it was drawn with (see pens.js).
+ * `thickness` multiplies every line width. `color` is #rrggbb.
+ */
+export function toSVG(drawing, { style = 'bold', pen = 'geometric', color = PENS[pen]?.ink, thickness = 1, title = 'Line drawing' } = {}) {
+  if (!PENS[pen]) throw new Error(`there is no pen called ${pen}`);
   if (!/^#[0-9a-f]{6}$/i.test(color)) throw new Error('color must look like #rrggbb');
-  const widths = STYLES[style], { paths, q } = drawing, margin = Math.max(0, widths.outline * thickness / 2 - 9);
+  const widths = STYLES[style], { paths, q } = drawing, margin = Math.max(0, widths.outline * thickness / 2 - 9 + (PENS[pen].extra || 0) + (pen === 'marker' ? 2 * thickness : 0));
   let lines = 0;
   const group = (id, list, width, ink) => {
     if (!width) return '';
@@ -25,7 +31,17 @@ export function toSVG(drawing, { style = 'bold', color = '#111111', thickness = 
     for (let i = 0; i < p.length; i += 40) o += `<path d="${p.slice(i, i + 40).join('')}"/>\n`;
     return o + '</g>\n';
   };
-  const body = group('hidden', paths.hidden, widths.hidden, paler(color)) + group('thin', paths.thin, widths.thin, color) + group('edges', paths.edge, widths.edge, color) + group('outline', paths.outline, widths.outline, color);
+  const byHand = ({ id, paths: p, width, faint }) => {
+    if (!p.length) return '';
+    lines += p.length;
+    const look = width ? `stroke="${color}" stroke-width="${Math.round(width * 100) / 100}"${faint < 1 ? ` stroke-opacity="${faint}"` : ''}` : `fill="${color}" stroke="none"${faint < 1 ? ` fill-opacity="${faint}"` : ''}`;
+    let o = `<g id="${id}" ${look}>\n`;
+    // With see-through ink every stroke is its own path, so strokes get darker where they cross.
+    const many = faint < 1 || !width ? 1 : 40;
+    for (let i = 0; i < p.length; i += many) o += `<path d="${p.slice(i, i + many).join('')}"/>\n`;
+    return o + '</g>\n';
+  };
+  const body = pen !== 'geometric' ? DRAW_WITH[pen](drawing, widths, thickness).map(byHand).join('') : group('hidden', paths.hidden, widths.hidden, paler(color)) + group('thin', paths.thin, widths.thin, color) + group('edges', paths.edge, widths.edge, color) + group('outline', paths.outline, widths.outline, color);
   const w = Math.ceil(drawing.width + 2 * margin), h = Math.ceil(drawing.height + 2 * margin), m = Math.round(margin * 10) / 10;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-m} ${-m} ${w} ${h}" width="${w}" height="${h}" fill="none" stroke-linecap="round" stroke-linejoin="round">\n<title>${escape(title)}</title>\n${body}</svg>\n`;
   return { svg, lines, width: w, height: h };

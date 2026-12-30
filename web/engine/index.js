@@ -7,3 +7,4 @@
 export { readModel, ModelError, LIMITS } from './read.js';
 export { draw, preview, viewAxes, uprightMatrix, DEFAULTS } from './draw.js';
 export { toSVG, STYLES } from './svg.js';
+export { PENS } from './pens.js';

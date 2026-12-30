@@ -1,5 +1,6 @@
 // The page itself. The slow work is in worker.js, so the page stays quick.
 import { sketch } from './turning.js';
+import { PENS } from './engine/pens.js';
 import { makeGlb, sampleRobot } from './shapes.js';
 
 const $ = (id) => document.getElementById(id);
@@ -42,7 +43,8 @@ function ask(job, fields) {
 const FIRST_VIEW = { yaw: -55, pitch: 25, tip: 0, roll: 0 };
 let view = { ...FIRST_VIEW }, name = '', model = null, result = null, turning = false, opening = 0;
 const smallest = () => 400 * (Number($('smallest').value) / 100) ** 2; // finer steps at the small end
-const look = () => ({ style: document.querySelector('#styles [aria-pressed="true"]').dataset.style, color: $('color').value, thickness: Number($('thickness').value) });
+const pressed = (group) => document.querySelector(`#${group} [aria-pressed="true"]`).dataset;
+const look = () => ({ style: pressed('styles').style, pen: pressed('pens').pen, color: $('color').value, thickness: Number($('thickness').value) });
 
 // Only one drawing is made at a time. Changes made meanwhile are picked up by the next one.
 let busy = false, need = null; // need: 'draw' for a new view, 'look' for a new style or color
@@ -224,13 +226,16 @@ $('views').onclick = (e) => {
 for (const id of ['tip', 'roll']) $(id).onclick = () => { view[id] = (view[id] + 1) % 4; showSketch(); update('draw'); };
 
 // ---------- the look ----------
-$('styles').onclick = (e) => {
+let ownColor = false; // whether the student picked a color. Until then, each line style brings its own.
+for (const group of ['styles', 'pens']) $(group).onclick = (e) => {
   const b = e.target.closest('button');
   if (!b) return;
-  for (const o of $('styles').children) o.setAttribute('aria-pressed', String(o === b));
+  for (const o of $(group).children) o.setAttribute('aria-pressed', String(o === b));
+  if (!ownColor) $('color').value = PENS[pressed('pens').pen].ink;
   update('look');
 };
-$('color').oninput = $('thickness').oninput = () => update('look');
+$('color').oninput = () => { ownColor = true; update('look'); };
+$('thickness').oninput = () => update('look');
 $('smallest').oninput = () => update('draw');
 
 // ---------- saving ----------

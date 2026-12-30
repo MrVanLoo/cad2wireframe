@@ -41,6 +41,7 @@ The page tests use the Chrome that is already on the computer, without opening a
 2. It makes a depth picture of the model, 4,000 pixels on the longer side: how far away the nearest surface is at each pixel.
 3. It walks along every line and compares it with the depth picture, to see what is hidden.
 4. It drops what would be a smudge: lines on top of each other, lettering too small to read, and hidden lines where there are already many.
+5. A line style (`web/engine/pens.js`) turns the finished lines into pencil, ink and so on. It only redraws the lines, so it's quick. What looks random comes from fixed numbers, so the same drawing always comes out the same.
 
 ## Known limits
 
@@ -48,6 +49,7 @@ The page tests use the Chrome that is already on the computer, without opening a
 - Where two solids cut into each other, there is no line along the cut.
 - Lettering is found by its shape. It takes three or more letters on one face, so a shorter logo can still leave marks.
 - Motor caps with many small steps still get a few loose ticks.
+- Geometric rounds off blunt corners between long straight edges, such as on a 12-sided plate. The other line styles don't.
 - Models over 12 million triangles, or 6 million different ones, are refused with a message. In Chrome on an M-series Mac, 11.5 million took about 3 seconds. Slower computers aren't tested.
 
 ## How it gets online
