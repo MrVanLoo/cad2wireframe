@@ -2,7 +2,18 @@
 
 Turns a CAD file into a line drawing with a clear background, saved as an SVG or a PNG. It runs in a web browser, and the CAD never leaves the computer.
 
-## Try it
+**Use it at https://wireframe.cad2tools.org.** There is nothing to install, and no account.
+
+## Make a drawing
+
+1. In Onshape, right-click the tab of your part or assembly and choose **Export**. Pick **GLB** at **Medium** resolution. For a whole robot, pick **Coarse**.
+2. Drop the file on the page. An STL works too, and so does the zip from Onshape's URDF export, but a GLB gives cleaner lines than an STL.
+3. Drag the drawing to turn it, and pick a line style: Geometric, Pencil, Ink, Marker, Drafting or Shaded ink.
+4. Click **Save SVG** for shirts, stickers and big posters, or **Save PNG** for slides and documents.
+
+No export handy? Click **Try a sample robot**. The page counts nothing, not even visits.
+
+## Run it on your own computer
 
 You need [Node](https://nodejs.org) 22 or newer. There is nothing to build.
 
@@ -11,8 +22,6 @@ node scripts/serve.mjs
 ```
 
 Then open http://localhost:8027.
-
-It opens a GLB, an STL, or the zip from Onshape's URDF export.
 
 ## What is where
 
@@ -57,8 +66,12 @@ The page tests use the Chrome that is already on the computer, without opening a
 
 ## How it gets online
 
-Every merge to `main` tests the page in Chrome, Firefox and Safari's engine, then keeps the finished files. The repo behind [cad2tools.org](https://cad2tools.org) checks for a new version every 2 hours and publishes it.
+Every merge to `main` tests the page in Chrome, Firefox and Safari's engine, then keeps the finished files. The repo behind [cad2tools.org](https://cad2tools.org) checks for a new version a few times a day and publishes it.
 
 ## License
 
 The code is under the [MIT license](LICENSE). The fonts and borrowed code have their own licenses, listed in [`web/licenses.txt`](web/licenses.txt).
+
+## AI assistance
+
+cad2wireframe was built by Bill Van Loo using [Claude Code](https://claude.com/claude-code). It is free for anyone to use. Please don't use cad2wireframe if you're uncomfortable using tools built with AI assistance.
