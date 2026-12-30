@@ -24,8 +24,9 @@ It opens a GLB, an STL, or the zip from Onshape's URDF export.
 | `web/shapes.js` | Made-up shapes: the sample robot, the cover and the tests |
 | `web/theme.css`, `web/tokens.css`, `web/fonts/` | The shared look of the cad2 tools, copied unchanged from cad2ascope |
 | `web/_headers` | Security rules for Cloudflare Pages. The page repeats them, but only these reach the worker |
-| `scripts/draw.mjs` | Draws a file from the command line |
+| `scripts/draw.mjs` | Draws a file from the command line, in every line style |
 | `scripts/make-cover.mjs` | Redraws the cover from the sample robot |
+| `scripts/make-samples.mjs` | Redraws the small pictures on the line style buttons, in `web/pens/`. Run it after changing a line style |
 
 ## Test it
 
@@ -33,7 +34,7 @@ It opens a GLB, an STL, or the zip from Onshape's URDF export.
 npm install && npm test
 ```
 
-The page tests use the Chrome that is already on the computer, without opening a window. Tests use made-up shapes only. Never commit anyone's CAD.
+The page tests use the Chrome that is already on the computer, without opening a window. On GitHub they also run in Firefox and WebKit, which is Safari's engine. Tests use made-up shapes only. Never commit anyone's CAD.
 
 ## How it draws
 
@@ -49,7 +50,9 @@ The page tests use the Chrome that is already on the computer, without opening a
 - Where two solids cut into each other, there is no line along the cut.
 - Lettering is found by its shape. It takes three or more letters on one face, so a shorter logo can still leave marks.
 - Motor caps with many small steps still get a few loose ticks.
-- Geometric rounds off blunt corners between long straight edges, such as on a 12-sided plate. The other line styles don't.
+- A round shape and a many-sided one can look the same in a coarse export. Geometric and the others go by how long the straight pieces are, so a very coarse circle can come out with corners.
+- Marker leaves out what a thick tip can't draw: small holes, nuts, and lines that run close together.
+- In Pencil, Ink and Shaded ink every line is a filled shape, because its width changes. A cutter or plotter may trace both sides of it. Geometric and Marker use a single path for each line. Drafting does too, but goes over long lines a second time.
 - Models over 12 million triangles, or 6 million different ones, are refused with a message. In Chrome on an M-series Mac, 11.5 million took about 3 seconds. Slower computers aren't tested.
 
 ## How it gets online

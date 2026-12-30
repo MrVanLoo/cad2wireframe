@@ -206,3 +206,12 @@ test('the engine has no page code and no network code in it', () => {
     assert.doesNotMatch(code, /\b(document|window|fetch|XMLHttpRequest|WebSocket|navigator|localStorage|postMessage)\b/, f);
   }
 });
+
+test('letters that were cut loose from their face, as when parts are merged by color, are left out until they can be read', () => {
+  const at = (x) => { const p = [[0, 0], [3, 0], [3, 1], [1, 1], [1, 4], [0, 4]].map(([a, b]) => [x + a * 0.01, b * 0.01, 0.101]); return { pos: p.flat(), nrm: p.flatMap(() => [0, 0, 1]), idx: [0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5] }; };
+  const lines = (letters, count) => draw(readModel('a.glb', makeGlb([{ name: 'plate', solid: box(2, 1, 0.1) }, { name: 'letters', solid: Array.from({ length: count }, (_, i) => at(i * 0.05)) }])), { pitch: 90, smallest: 0, letters }).paths;
+  const count = (p) => p.edge.length + p.thin.length;
+  assert.equal(count(lines(1000, 4)), count(lines(1000, 0)));
+  assert.ok(count(lines(1, 4)) > count(lines(1, 0)));
+  assert.ok(count(lines(1000, 2)) > count(lines(1000, 0)), 'two pieces are not a word');
+});

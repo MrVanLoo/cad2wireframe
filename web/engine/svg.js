@@ -6,7 +6,7 @@ export const STYLES = {
   bold: { outline: 3.8, edge: 1.7, thin: 1 },
   seethrough: { outline: 1.9, edge: 1.2, thin: 1, hidden: 0.6 },
 };
-const CORNER = Math.cos(32 * Math.PI / 180);
+const CORNER = 32 * Math.PI / 180, BLUNT = 10 * Math.PI / 180;
 const escape = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]).replace(/[\u0000-\u001f]/g, ' ');
 
 /** Mixes a #rrggbb color with light gray, for the lines behind things. */
@@ -59,13 +59,21 @@ function toPath(l, q) {
   if (m < 2) return '';
   const closed = m > 3 && P[0][0] === P[m - 1][0] && P[0][1] === P[m - 1][1], U = [], len = [];
   for (let i = 0; i + 1 < m; i++) { const x = P[i + 1][0] - P[i][0], y = P[i + 1][1] - P[i][1], h = Math.hypot(x, y); U.push([x / h, y / h]); len.push(h); }
+  const count = m - 1, before = (i) => (closed ? (i + count - 1) % count : i - 1), after = (i) => (closed ? i % count : i); // the pieces at a point
+  const turn = Array.from({ length: m }, (_, i) => { const a = U[before(i)], b = i < count || closed ? U[after(i)] : null; return a && b ? Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1]))) : Infinity; });
+  // A curve is cut into pieces that all turn about the same amount. So a turn is a corner if it is sharp, if the points
+  // next to it hardly turn, or if the pieces are so long that a curve would have been cut finer.
+  const corner = (i) => {
+    const t = turn[i], shortest = Math.min(len[before(i)] ?? 0, len[after(i)] ?? 0);
+    if (t > CORNER) return true;
+    if (t < BLUNT || shortest < 12) return false;
+    const like = (j) => turn[j] <= CORNER && turn[j] > t / 3;
+    return shortest * t > 40 || !(like(closed ? (i + count - 1) % count : i - 1) || like(closed ? (i + 1) % count : i + 1));
+  };
   // Which way the line runs at each point. None at a real corner; the straight side's direction where a straight line runs into a curve.
   const tangent = (i) => {
-    let a = i - 1, b = i;
-    if (closed) { a = (i + m - 2) % (m - 1); b = i % (m - 1); }
-    if (a < 0 || b > m - 2) return null;
-    const u = U[a], v = U[b];
-    if (u[0] * v[0] + u[1] * v[1] < CORNER) return null;
+    if (corner(i)) return null;
+    const a = before(i), b = after(i), u = U[a], v = U[b];
     if (len[a] > 3 * len[b]) return u;
     if (len[b] > 3 * len[a]) return v;
     const x = u[0] * len[b] + v[0] * len[a], y = u[1] * len[b] + v[1] * len[a], h = Math.hypot(x, y);

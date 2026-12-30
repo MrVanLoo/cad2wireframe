@@ -227,43 +227,106 @@ function pen({ paths, q }, widths, thickness) {
   return out;
 }
 
+/** The part of a stroke between two distances along it. */
+function part(k, from, to) {
+  const x = [], y = [], s = [], at = (d) => { let i = 1; while (i < k.s.length - 1 && k.s[i] < d) i++; const f = (d - k.s[i - 1]) / (k.s[i] - k.s[i - 1] || 1); x.push(k.x[i - 1] + (k.x[i] - k.x[i - 1]) * f); y.push(k.y[i - 1] + (k.y[i] - k.y[i - 1]) * f); s.push(d - from); };
+  at(from);
+  for (let i = 0; i < k.s.length; i++) if (k.s[i] > from + 1 && k.s[i] < to - 1) { x.push(k.x[i]); y.push(k.y[i]); s.push(k.s[i] - from); }
+  at(to);
+  return { ...k, x, y, s, length: to - from, loop: false };
+}
+
 function marker({ paths, q, width, height }, widths, thickness) {
-  // A fat tip can't draw two lines side by side, so of lines that would run together only the first stays: outline, then
-  // the longest ones.
-  const out = [], tip = { outline: 6.5, edge: 3.8, thin: 3, hidden: 1.8 }, share = (kind) => Math.max(0.75, widths[kind] / { outline: 3.8, edge: 1.7, thin: 1, hidden: 0.6 }[kind] * 0.5 + 0.5);
+  // A fat tip can't draw two lines side by side. The outline goes first, then the longest lines, and each line is drawn
+  // only where it doesn't run along one that is already there.
+  const tip = { outline: 6.5, edge: 3.8, thin: 3, hidden: 1.8 }, share = (kind) => Math.max(0.75, widths[kind] / { outline: 3.8, edge: 1.7, thin: 1, hidden: 0.6 }[kind] * 0.5 + 0.5);
   const cell = 2.5, W = Math.ceil(width / cell) + 3, H = Math.ceil(height / cell) + 3, used = new Uint8Array(W * H);
-  const owner = new Int32Array(W * H), long = [false]; // which line is where, and whether it is a long one
   const each = (k, visit) => {
     for (let i = 1; i < k.x.length; i++) {
       const dx = k.x[i] - k.x[i - 1], dy = k.y[i] - k.y[i - 1], n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / cell)), b = 1 << (((Math.atan2(dy, dx) / Math.PI + 2) * 8 + 0.5 | 0) & 7);
-      for (let j = 0; j < n; j++) visit((k.x[i - 1] + dx * j / n) / cell + 1 | 0, (k.y[i - 1] + dy * j / n) / cell + 1 | 0, b);
+      for (let j = 0; j < n; j++) visit((k.x[i - 1] + dx * j / n) / cell + 1 | 0, (k.y[i - 1] + dy * j / n) / cell + 1 | 0, b, k.s[i - 1] + (k.s[i] - k.s[i - 1]) * j / n);
     }
   };
-  const around = (x, y, r, test) => { for (let j = Math.max(0, y - r); j <= Math.min(H - 1, y + r); j++) for (let i = Math.max(0, x - r); i <= Math.min(W - 1, x + r); i++) if (test(j * W + i)) return true; return false; };
-  const touching = (k, id) => [0, k.x.length - 1].filter((e) => around(k.x[e] / cell + 1 | 0, k.y[e] / cell + 1 | 0, 2, (c) => owner[c] !== id && long[owner[c]])).length;
-  let id = 0;
-  const keep = (k) => { k.id = ++id; long.push(k.length > 24); each(k, (x, y, b) => { if (x >= 0 && y >= 0 && x < W && y < H) { used[y * W + x] |= b; owner[y * W + x] = k.id; } }); };
-  const chosen = [];
-  // Holes, nuts and screw heads smaller than about four tips across would only be crumbs.
-  const big = (l) => { let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; for (let i = 0; i < l.length; i += 2) { x0 = Math.min(x0, l[i]); x1 = Math.max(x1, l[i]); y0 = Math.min(y0, l[i + 1]); y1 = Math.max(y1, l[i + 1]); } return Math.hypot(x1 - x0, y1 - y0) > 17 * q; };
-  for (const [kind, name] of kinds(widths).reverse()) {
-    const w = tip[kind] * Math.min(1.15, share(kind)) * thickness, r = Math.max(1, Math.round((w + 1) / cell)), heavy = kind === 'outline', kept = [], left = [];
+  const taken = (x, y, r, near) => { for (let j = Math.max(0, y - r); j <= Math.min(H - 1, y + r); j++) for (let i = Math.max(0, x - r); i <= Math.min(W - 1, x + r); i++) if (used[j * W + i] & near) return true; return false; };
+  /** The parts of a stroke that have room, leaving out short bits. */
+  const free = (k, r) => {
+    const runs = [];
+    each(k, (x, y, b, s) => { const room = !taken(x, y, r, b | (b << 1 & 255 || 1) | (b >> 1 || 128)), last = runs[runs.length - 1]; if (last && last.room === room) last.to = s; else { if (last) last.to = s; runs.push({ room, from: s, to: s }); } });
+    if (!runs.length) return [];
+    runs[runs.length - 1].to = k.length;
+    // A short touch isn't worth lifting the marker for.
+    const joined = [];
+    for (const u of runs) { if (!u.room && u.to - u.from > 14) joined.push(null); else if (u.room || joined[joined.length - 1]) { const last = joined[joined.length - 1]; if (last) last.to = u.to; else joined.push({ ...u }); } }
+    const parts = joined.filter(Boolean), room = parts.reduce((n, u) => n + u.to - u.from, 0) / k.length;
+    if (k.loop && k.length < 160) return room > 0.6 ? [k] : []; // a small ring is drawn whole or not at all
+    return parts.length === 1 && parts[0].from < 14 && parts[0].to > k.length - 14 ? [k] : parts.filter((u) => u.to - u.from > 26).map((u) => part(k, u.from, u.to));
+  };
+  // Holes, nuts and screw heads smaller than about five tips across would only be crumbs.
+  const big = (l) => { let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; for (let i = 0; i < l.length; i += 2) { x0 = Math.min(x0, l[i]); x1 = Math.max(x1, l[i]); y0 = Math.min(y0, l[i + 1]); y1 = Math.max(y1, l[i + 1]); } return Math.hypot(x1 - x0, y1 - y0) > 22 * q; };
+  let all = [];
+  const groups = kinds(widths).map(([kind, name]) => ({ kind, name, w: tip[kind] * Math.min(1.15, share(kind)) * thickness }));
+  for (const { kind, w } of [...groups].reverse()) {
+    const heavy = kind === 'outline', r = Math.max(1, Math.round((w + 1) / cell));
     for (const k of paths[kind].filter((l) => heavy || big(l)).flatMap((l) => strokesOf(l, q, { tolerance: heavy ? 1.4 : 0.7, shortest: heavy ? 3 : 6 })).sort((a, b) => b.length - a.length)) {
       if (k.loop && k.length < 20) continue; // a hole this small would be a blot
-      let all = 0, taken = 0;
-      each(k, (x, y, b) => { all++; const near = b | (b << 1 & 255 || 1) | (b >> 1 || 128); if (around(x, y, r, (c) => used[c] & near)) taken++; });
-      if (!heavy && (k.length < 15 || taken > all * 0.45)) { if (taken < all * 0.95) left.push(k); continue; }
-      keep(k); kept.push(k);
+      for (const f of heavy ? [k] : free(k, r)) { each(f, (x, y, b) => { if (x >= 0 && y >= 0 && x < W && y < H) used[y * W + x] |= b; }); all.push({ ...f, kind, r: r * cell }); }
     }
-    for (const k of left) if (!k.loop && touching(k, 0) === 2) { keep(k); kept.push(k); } // it joins two others
-    chosen.push({ kind, name, w, kept });
   }
-  for (const { kind, name, w, kept } of chosen) {
-    // Short pieces that touch nothing at one end or the other look like crumbs.
-    const list = kept.filter((k) => kind === 'outline' || k.loop || touching(k, k.id) >= (k.length < 40 ? 2 : k.length < 80 ? 1 : 0));
-    out.unshift({ id: name, paths: list.map((k) => asLine(wobble(k, { drift: 1.2, bow: 1.3, size: 110 }))), width: w, faint: kind === 'hidden' ? 0.4 : 1 });
+  all = tieEnds(all);
+  return groups.map(({ kind, name, w }) => ({ id: name, paths: all.filter((k) => k.kind === kind).map((k) => asLine(wobble(k, { drift: 1.2, bow: 1.3, size: 110 }))), width: w, faint: kind === 'hidden' ? 0.4 : 1 }));
+}
+
+/** Runs loose line ends on to the line they were heading for, then drops short lines that still hang in the air. */
+function tieEnds(all) {
+  for (const k of all) { k.x0 = Math.min(...k.x); k.x1 = Math.max(...k.x); k.y0 = Math.min(...k.y); k.y1 = Math.max(...k.y); }
+  const others = (k, x, y, far) => all.filter((o) => o !== k && !o.gone && (k.kind === 'hidden' || o.kind !== 'hidden') && x > o.x0 - far && x < o.x1 + far && y > o.y0 - far && y < o.y1 + far);
+  const nearest = (k, x, y, far) => {
+    let best = null;
+    for (const o of others(k, x, y, far)) for (let i = 1; i < o.x.length; i++) {
+      const ax = o.x[i - 1], ay = o.y[i - 1], dx = o.x[i] - ax, dy = o.y[i] - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(ax + dx * t - x, ay + dy * t - y);
+      if (d < far) { far = d; best = { x: ax + dx * t, y: ay + dy * t, d, on: o }; }
+    }
+    return best;
+  };
+  const tip = (k, last) => { const n = k.x.length - 1, i = last ? n : 0; let j = i; const go = last ? -1 : 1; while (j + go >= 0 && j + go <= n && Math.hypot(k.x[j] - k.x[i], k.y[j] - k.y[i]) < 6) j += go; return { x: k.x[i], y: k.y[i], way: unit(k.x[i] - k.x[j], k.y[i] - k.y[j]) }; };
+  /** The first line straight ahead, or the end of a line coming the other way. */
+  const ahead = (k, { x, y, way: [a, b] }, far) => {
+    let best = null;
+    for (const o of others(k, x, y, far)) {
+      for (let i = 1; i < o.x.length; i++) {
+        const dx = o.x[i] - o.x[i - 1], dy = o.y[i] - o.y[i - 1], cross = a * dy - b * dx;
+        if (Math.abs(cross) < 1e-6) continue;
+        const px = o.x[i - 1] - x, py = o.y[i - 1] - y, t = (px * dy - py * dx) / cross, u = (px * b - py * a) / cross;
+        if (t > 0 && t < far && u >= 0 && u <= 1) { far = t; best = { x: x + a * t, y: y + b * t }; }
+      }
+      if (!o.loop) for (const last of [false, true]) { const e = tip(o, last), dx = e.x - x, dy = e.y - y, d = Math.hypot(dx, dy); if (d < far && dx * a + dy * b > 0.93 * d && e.way[0] * a + e.way[1] * b < -0.8) { far = d; best = { x: e.x, y: e.y }; } }
+    }
+    return best;
+  };
+  const JOINED = 3;
+  for (const k of all) if (!k.loop) for (const last of [false, true]) {
+    const e = tip(k, last), close = nearest(k, e.x, e.y, k.r + 5);
+    if (close?.d < JOINED) continue;
+    // Slanting into a line that runs alongside looks better than turning straight at it.
+    const slant = close && 1.6 * close.d, to = close ? nearest(k, e.x + e.way[0] * slant, e.y + e.way[1] * slant, k.r + 5) ?? close : ahead(k, e, Math.min(34, k.length * 0.8));
+    if (!to) continue;
+    const d = Math.hypot(to.x - e.x, to.y - e.y);
+    if (last) { k.x.push(to.x); k.y.push(to.y); k.s.push(k.length + d); } else { k.x.unshift(to.x); k.y.unshift(to.y); k.s = [0, ...k.s.map((s) => s + d)]; }
+    k.length += d;
+    k.x0 = Math.min(k.x0, to.x); k.x1 = Math.max(k.x1, to.x); k.y0 = Math.min(k.y0, to.y); k.y1 = Math.max(k.y1, to.y);
   }
-  return out;
+  for (let again = true; again;) { // dropping one line can leave another one hanging
+    again = false;
+    for (const k of all) if (!k.gone && !k.loop && k.kind !== 'outline' && k.length < 90) {
+      const held = [false, true].filter((last) => { const e = tip(k, last); return nearest(k, e.x, e.y, JOINED + 1); }).length;
+      if (held < (k.length < 45 ? 2 : 1)) k.gone = again = true;
+    }
+  }
+  // Lines that only hold on to each other, in a clump too small to be read as anything
+  const clump = new Map(all.map((k) => [k, k])), top = (k) => { while (clump.get(k) !== k) k = clump.get(k); return k; }, size = new Map();
+  for (const k of all) if (!k.gone && !k.loop) for (const last of [false, true]) { const e = tip(k, last), n = nearest(k, e.x, e.y, JOINED + 1); if (n) clump.set(top(k), top(n.on)); }
+  for (const k of all) if (!k.gone) size.set(top(k), (size.get(top(k)) || 0) + (k.kind === 'outline' || k.loop ? 1000 : k.length));
+  return all.filter((k) => !k.gone && size.get(top(k)) > 130);
 }
 
 function drafting({ paths, q }, widths, thickness) {

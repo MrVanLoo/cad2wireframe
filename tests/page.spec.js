@@ -132,6 +132,9 @@ test('every line style can be picked, brings its own color, and saves', async ({
     seen.add(now);
   }
   expect(seen.size).toBe(6);
+  // Each button has a small picture of its own style
+  const pictures = await page.locator('#pens img').evaluateAll((all) => all.map((i) => [i.getAttribute('src'), i.naturalWidth > 0]));
+  expect(pictures).toEqual(['geometric', 'pencil', 'ink', 'marker', 'drafting', 'shaded'].map((n) => [`pens/${n}.svg`, true]));
   const png = await saved(page, '#save-png');
   expect(png.bytes.subarray(1, 4).toString()).toBe('PNG');
 });

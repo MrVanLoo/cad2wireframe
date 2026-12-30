@@ -45,6 +45,28 @@ for (const pen of byHand) test(`${pen}: same input, same output, with every sett
   assert.ok(seen.size >= 2);
 });
 
+test('geometric: blunt corners stay corners, and a coarse circle stays round', () => {
+  const sided = (n) => Array.from({ length: n }, (_, i) => [Math.cos(i * 2 * Math.PI / n), Math.sin(i * 2 * Math.PI / n)]);
+  const outline = (n) => group(toSVG(draw(open([{ name: 'a', solid: prism(sided(n), 0.4) }]), { pitch: 90 })).svg, 'outline').join('');
+  // The longest curved piece. A corner may be rounded by a few units, which is too little to see.
+  const curved = (d) => Math.max(0, ...[...d.matchAll(/c([^Mlcz]*)/g)].flatMap(([, rest]) => { const n = rest.match(/-?(?:\d+\.?\d*|\.\d+)/g).map(Number); return n.flatMap((_, i) => (i % 6 ? [] : [Math.hypot(n[i + 4], n[i + 5])])); }));
+  assert.ok(curved(outline(12)) < 10);
+  assert.ok(curved(outline(48)) > 50);
+});
+
+test('marker leaves no short line hanging in the air', () => {
+  const { svg } = toSVG(robot, { pen: 'marker' }), lines = ['outline', 'edges', 'thin'].flatMap((id) => group(svg, id).map((d) => ({ p: points(d), closed: /z/.test(d), outline: id === 'outline' })));
+  const near = ([x, y], self) => lines.some(({ p }) => p !== self && p.some(([c, d], i) => { if (!i) return false; const [a, b] = p[i - 1], u = c - a, v = d - b, t = Math.max(0, Math.min(1, ((x - a) * u + (y - b) * v) / (u * u + v * v || 1))); return Math.hypot(a + u * t - x, b + v * t - y) < 8; }));
+  let short = 0;
+  for (const { p, closed, outline } of lines) {
+    const length = p.reduce((n, q, i) => n + (i ? Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0), 0);
+    if (closed || outline || length > 40) continue;
+    short++;
+    assert.ok(near(p[0], p) && near(p[p.length - 1], p), `${p[0]} to ${p[p.length - 1]}`);
+  }
+  assert.ok(short);
+});
+
 for (const pen of byHand) test(`${pen}: blunt corners stay corners`, () => {
   const twelve = Array.from({ length: 12 }, (_, i) => [Math.cos(i * Math.PI / 6), Math.sin(i * Math.PI / 6)]);
   const { svg } = toSVG(draw(open([{ name: 'a', solid: prism(twelve, 0.4) }]), { pitch: 90 }), { pen });
