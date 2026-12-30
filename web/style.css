@@ -1,0 +1,48 @@
+/* What only cad2wireframe needs. The shared look is in theme.css. */
+:root[data-tool="wireframe"] { --spot: #f5a8cf; }
+h1 { font-size: clamp(58px, 11vw, 132px); }
+.cover .spread > .words { flex-basis: 420px; }
+
+.export-dialog dd { min-width: 0; }
+#working { display: grid; gap: 8px; }
+#working progress { width: 100%; height: 12px; accent-color: var(--number); }
+#file-error, #draw-error { padding: 12px 16px; border: 4px solid var(--ink); font-weight: 600; overflow-wrap: anywhere; scroll-margin: 24px; }
+
+/* The drawing and its controls */
+#studio { scroll-margin-top: 0; }
+#studio .words { align-content: center; }
+.bench { flex: 1 1 100%; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: stretch; }
+.easel { min-width: 0; display: grid; grid-template-rows: 1fr auto auto; gap: 10px; }
+.paper {
+  position: relative; min-height: 420px; height: min(76vh, 760px); border: 2px solid var(--ink); background: #ffffff;
+  cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; overflow: hidden;
+}
+.paper.dark { background: #2a1d47; }
+.paper:active { cursor: grabbing; }
+.paper img, .paper canvas { position: absolute; inset: 18px; width: calc(100% - 36px); height: calc(100% - 36px); object-fit: contain; pointer-events: none; }
+.paper.waiting img { opacity: 0.35; }
+.under { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: 28px; }
+.controls { display: grid; gap: 20px; align-content: start; padding: 22px; background: var(--spot); color: var(--dark-ink); }
+.controls fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.controls legend, .controls label { padding: 0; font-weight: 600; }
+.choices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.choices button { min-height: 44px; padding: 7px 13px; font-weight: 400; }
+.choices button[aria-pressed="true"] { background: var(--purple); border-color: var(--purple); color: #ffffff; font-weight: 600; }
+.choices button[aria-pressed="true"]:focus-visible { outline-color: #ffffff; outline-offset: -6px; }
+.slide { display: grid; gap: 6px; }
+.slide input { width: 100%; height: 28px; margin: 0; accent-color: var(--purple); }
+.slide small { min-height: 1.5em; font-weight: 300; }
+.ink { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.ink input { width: 84px; height: 44px; padding: 3px; border: 2px solid var(--dark-ink); background: #ffffff; cursor: pointer; }
+
+.files { display: flex; flex-wrap: wrap; gap: 28px 40px; }
+.files > div { flex: 1 1 240px; display: grid; gap: 14px; align-content: start; justify-items: start; }
+button.main:disabled { background: var(--quiet); border-color: var(--quiet); color: var(--ink); }
+#save .panel { align-self: flex-start; min-height: 0; }
+#look-title:focus { outline: 0; }
+#save-status:empty { display: none; }
+
+@media (max-width: 900px) {
+  .bench { grid-template-columns: minmax(0, 1fr); }
+  .paper { min-height: 0; height: min(62vh, 92vw); }
+}

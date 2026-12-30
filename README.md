@@ -1,0 +1,53 @@
+# cad2wireframe
+
+Turns a CAD file into a line drawing with a clear background, saved as an SVG or a PNG. It runs in a web browser, and the CAD never leaves the computer.
+
+**Not published yet.** There is no license yet either: Bill still has to pick one.
+
+## Try it
+
+You need [Node](https://nodejs.org) 22 or newer. There is nothing to build.
+
+```bash
+node scripts/serve.mjs
+```
+
+Then open http://localhost:8027.
+
+It opens a GLB, an STL, or the zip from Onshape's URDF export.
+
+## What is where
+
+| Folder | What |
+| --- | --- |
+| `web/` | The whole site, ready to serve as it is |
+| `web/engine/` | The drawing engine. It has no page code, so another tool can use it: `readModel`, then `draw`, then `toSVG` |
+| `web/worker.js` | Runs the engine away from the page, so the page never freezes |
+| `web/shapes.js` | Made-up shapes: the sample robot, the cover and the tests |
+| `web/theme.css`, `web/tokens.css`, `web/fonts/` | The shared look of the cad2 tools, copied unchanged from cad2ascope |
+| `web/_headers` | Security rules for Cloudflare Pages. The page repeats them, but only these reach the worker |
+| `scripts/draw.mjs` | Draws a file from the command line |
+| `scripts/make-cover.mjs` | Redraws the cover from the sample robot |
+
+## Test it
+
+```bash
+npm install && npm test
+```
+
+The page tests use the Chrome that is already on the computer, without opening a window. Tests use made-up shapes only. Never commit anyone's CAD.
+
+## How it draws
+
+1. It finds each part's edges. Onshape writes every CAD face separately, so a line goes where two faces meet at 20 degrees or more. An STL has no faces, so its edges are guessed from angles of 32 degrees or more.
+2. It makes a depth picture of the model, 4,000 pixels on the longer side: how far away the nearest surface is at each pixel.
+3. It walks along every line and compares it with the depth picture, to see what is hidden.
+4. It drops what would be a smudge: lines on top of each other, lettering too small to read, and hidden lines where there are already many.
+
+## Known limits
+
+- The drawing isn't to scale. For cutting parts, use Onshape's own drawings.
+- Where two solids cut into each other, there is no line along the cut.
+- Lettering is found by its shape. It takes three or more letters on one face, so a shorter logo can still leave marks.
+- Motor caps with many small steps still get a few loose ticks.
+- Models over 12 million triangles, or 6 million different ones, are refused with a message. In Chrome on an M-series Mac, 11.5 million took about 3 seconds. Slower computers aren't tested.

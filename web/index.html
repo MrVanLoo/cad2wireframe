@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en" data-tool="wireframe">
+<head>
+  <meta charset="utf-8">
+  <!-- Nothing may be sent or fetched once the page has loaded. _headers says the same to the worker. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>cad2wireframe: Onshape CAD to a line drawing</title>
+  <link rel="icon" href="icon.svg">
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="cover">
+    <nav aria-label="cad2 tools">
+      <a href="https://ascope.cad2tools.org">cad2ascope</a>
+      <a href="https://mosim.cad2tools.org">cad2mosim-mod</a>
+      <a href="https://render.cad2tools.org">cad2render</a>
+      <span aria-current="page">cad2wireframe</span>
+    </nav>
+    <div class="spread">
+      <div class="words">
+        <h1>cad2<br>wireframe</h1>
+        <p>Turn your Onshape CAD into a line drawing with a clear background. Put it on a poster, a T-shirt, a sticker or a page of your engineering notebook.</p>
+      </div>
+      <figure><img src="cover.svg" alt="" width="640" height="482"></figure>
+    </div>
+  </header>
+
+  <main class="page">
+    <section class="step first">
+      <div class="number" aria-hidden="true">1</div>
+      <div class="words">
+        <h2>Open your CAD</h2>
+        <p>In Onshape, right-click the tab of your part or assembly and choose Export. Match the settings in the picture, then bring the file here.</p>
+        <label class="drop" id="drop">
+          <input type="file" id="file" accept=".glb,.stl,.zip">
+          <span id="drop-text">Drop your file here, or choose it</span>
+        </label>
+        <div id="working" hidden>
+          <p id="stage-text" role="status"></p>
+          <progress aria-label="Opening"></progress>
+        </div>
+        <p id="file-error" role="alert" hidden></p>
+        <p class="small">No export handy? <button type="button" class="text" id="sample">Try a sample robot</button></p>
+        <p class="small">STL files work too, and so does the zip from a robot's URDF export. A GLB gives cleaner lines than an STL, because an STL doesn't say where the real edges are.</p>
+      </div>
+      <div class="panel">
+        <dl class="export-dialog"><dt>Format</dt><dd>GLB</dd><dt>Resolution</dt><dd>Medium</dd></dl>
+        <p class="small">For a whole robot, pick Coarse, so the file isn't too big to draw.</p>
+      </div>
+    </section>
+
+    <section class="step" id="studio">
+      <div class="number" aria-hidden="true">2</div>
+      <div class="words">
+        <h2 id="look-title" tabindex="-1">Turn it and pick a look</h2>
+        <p id="look-hint">Open a file first. Your drawing will show up here.</p>
+      </div>
+      <div class="bench" id="bench" hidden>
+        <div class="easel">
+          <div class="paper" id="paper" tabindex="0" role="application" aria-describedby="look-hint">
+            <img id="drawing" alt="" draggable="false">
+            <canvas id="turning" hidden></canvas>
+          </div>
+          <div class="under">
+            <p id="status" role="status"></p>
+            <button type="button" id="stop" hidden>Stop</button>
+          </div>
+          <p id="draw-error" role="alert" hidden></p>
+        </div>
+        <div class="controls">
+          <fieldset>
+            <legend>View</legend>
+            <div class="choices" id="views">
+              <button type="button" data-yaw="-55" data-pitch="25">Three-quarter</button>
+              <button type="button" data-yaw="-90" data-pitch="0">Front</button>
+              <button type="button" data-yaw="0" data-pitch="0">Side</button>
+              <button type="button" data-yaw="-90" data-pitch="90">Top</button>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Style</legend>
+            <div class="choices" id="styles">
+              <button type="button" data-style="bold" aria-pressed="true">Bold outline</button>
+              <button type="button" data-style="clean" aria-pressed="false">Clean</button>
+              <button type="button" data-style="seethrough" aria-pressed="false">See-through</button>
+            </div>
+          </fieldset>
+          <label class="slide">Line thickness
+            <input type="range" id="thickness" min="0.5" max="4" step="0.1" value="1">
+          </label>
+          <label class="ink">Line color
+            <input type="color" id="color" value="#111111">
+          </label>
+          <label class="slide">Hide small parts
+            <input type="range" id="smallest" min="0" max="100" step="1" value="19">
+            <small id="hidden-count"></small>
+          </label>
+          <fieldset>
+            <legend>Lying on its side?</legend>
+            <div class="choices">
+              <button type="button" id="tip">Tip it forward</button>
+              <button type="button" id="roll">Roll it sideways</button>
+            </div>
+          </fieldset>
+        </div>
+      </div>
+    </section>
+
+    <section class="step" id="save">
+      <div class="number" aria-hidden="true">3</div>
+      <div class="words">
+        <h2>Save your drawing</h2>
+        <div class="files">
+          <div>
+            <h3>SVG</h3>
+            <p>Stays sharp at any size, and you can change it in a drawing program. Pick this for shirts, stickers, big posters and anything you want to edit.</p>
+            <button type="button" class="main" id="save-svg" disabled>Save SVG</button>
+          </div>
+          <div>
+            <h3>PNG</h3>
+            <p>A picture with a clear background. Pick this for slides, documents and web pages.</p>
+            <label class="field">Longest side
+              <select id="png-size">
+                <option value="1200">1,200 pixels, for a web page</option>
+                <option value="2400" selected>2,400 pixels, for slides</option>
+                <option value="4800">4,800 pixels, for printing</option>
+              </select>
+            </label>
+            <button type="button" class="main" id="save-png" disabled>Save PNG</button>
+          </div>
+        </div>
+        <p id="save-status" role="status"></p>
+      </div>
+      <div class="panel">
+        <p><b>Not for cutting parts.</b> This drawing isn't to scale. To cut a part on a laser cutter or a router, make a drawing in Onshape, which keeps the real sizes.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>Your CAD stays on this computer. It's never uploaded, and this page doesn't count visits.</span>
+    <span>Zip files are opened with fflate. <a href="licenses.txt">Licenses</a></span>
+    <p>cad2wireframe was built by Bill Van Loo using <a href="https://claude.com/claude-code">Claude Code</a>. Please don't use cad2wireframe if you're uncomfortable using tools built with AI assistance.</p>
+  </footer>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

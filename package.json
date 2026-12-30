@@ -1,0 +1,15 @@
+{
+  "name": "cad2wireframe",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "test": "npm run test:engine && npm run test:page",
+    "test:engine": "node --test tests/*.test.js",
+    "test:page": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0"
+  }
+}

@@ -1,0 +1,73 @@
+// Turns a drawing into SVG text. Lines that bend smoothly become curves.
+export const STYLES = {
+  clean: { outline: 1.2, edge: 1.2, thin: 1.2 },
+  bold: { outline: 3.8, edge: 1.7, thin: 1 },
+  seethrough: { outline: 1.9, edge: 1.2, thin: 1, hidden: 0.6 },
+};
+const CORNER = Math.cos(32 * Math.PI / 180);
+const escape = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]).replace(/[\u0000-\u001f]/g, ' ');
+
+/** Mixes a #rrggbb color with light gray, for the lines behind things. */
+export function paler(color, amount = 0.65) {
+  return '#' + [1, 3, 5].map((i) => { const v = parseInt(color.slice(i, i + 2), 16); return Math.round(v + (185 - v) * amount).toString(16).padStart(2, '0'); }).join('');
+}
+
+/** `thickness` multiplies every line width. `color` is #rrggbb. */
+export function toSVG(drawing, { style = 'bold', color = '#111111', thickness = 1, title = 'Line drawing' } = {}) {
+  if (!/^#[0-9a-f]{6}$/i.test(color)) throw new Error('color must look like #rrggbb');
+  const widths = STYLES[style], { paths, q } = drawing, margin = Math.max(0, widths.outline * thickness / 2 - 9);
+  let lines = 0;
+  const group = (id, list, width, ink) => {
+    if (!width) return '';
+    const p = list.map((l) => toPath(l, q)).filter(Boolean);
+    lines += p.length;
+    let o = `<g id="${id}" stroke="${ink}" stroke-width="${Math.round(width * thickness * 100) / 100}">\n`;
+    for (let i = 0; i < p.length; i += 40) o += `<path d="${p.slice(i, i + 40).join('')}"/>\n`;
+    return o + '</g>\n';
+  };
+  const body = group('hidden', paths.hidden, widths.hidden, paler(color)) + group('thin', paths.thin, widths.thin, color) + group('edges', paths.edge, widths.edge, color) + group('outline', paths.outline, widths.outline, color);
+  const w = Math.ceil(drawing.width + 2 * margin), h = Math.ceil(drawing.height + 2 * margin), m = Math.round(margin * 10) / 10;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-m} ${-m} ${w} ${h}" width="${w}" height="${h}" fill="none" stroke-linecap="round" stroke-linejoin="round">\n<title>${escape(title)}</title>\n${body}</svg>\n`;
+  return { svg, lines, width: w, height: h };
+}
+
+const number = (v) => String(Math.round(v * 10) / 10).replace(/^(-?)0\./, '$1.');
+
+function toPath(l, q) {
+  const P = [];
+  for (let i = 0; i < l.length; i += 2) {
+    const x = Math.round(l[i] / q * 10) / 10, y = Math.round(l[i + 1] / q * 10) / 10;
+    if (!P.length || x !== P[P.length - 1][0] || y !== P[P.length - 1][1]) P.push([x, y]);
+  }
+  const m = P.length;
+  if (m < 2) return '';
+  const closed = m > 3 && P[0][0] === P[m - 1][0] && P[0][1] === P[m - 1][1], U = [], len = [];
+  for (let i = 0; i + 1 < m; i++) { const x = P[i + 1][0] - P[i][0], y = P[i + 1][1] - P[i][1], h = Math.hypot(x, y); U.push([x / h, y / h]); len.push(h); }
+  // Which way the line runs at each point. None at a real corner; the straight side's direction where a straight line runs into a curve.
+  const tangent = (i) => {
+    let a = i - 1, b = i;
+    if (closed) { a = (i + m - 2) % (m - 1); b = i % (m - 1); }
+    if (a < 0 || b > m - 2) return null;
+    const u = U[a], v = U[b];
+    if (u[0] * v[0] + u[1] * v[1] < CORNER) return null;
+    if (len[a] > 3 * len[b]) return u;
+    if (len[b] > 3 * len[a]) return v;
+    const x = u[0] * len[b] + v[0] * len[a], y = u[1] * len[b] + v[1] * len[a], h = Math.hypot(x, y);
+    return [x / h, y / h];
+  };
+  const T = P.map((_, i) => tangent(i));
+  let text = `M${number(P[0][0])} ${number(P[0][1])}`, last = '';
+  const put = (command, values) => {
+    let first = command !== last;
+    if (first) text += command;
+    for (const v of values) { const s = number(v); text += (first || s[0] === '-' ? '' : ' ') + s; first = false; }
+    last = command;
+  };
+  for (let i = 0; i + 1 < m; i++) {
+    const u = U[i], h = len[i], A = T[i] || u, B = T[i + 1] || u, dx = P[i + 1][0] - P[i][0], dy = P[i + 1][1] - P[i][1];
+    const bend = Math.max(Math.abs(A[0] * u[1] - A[1] * u[0]), Math.abs(B[0] * u[1] - B[1] * u[0])) * h / 3;
+    if (bend < 0.06) put('l', [dx, dy]);
+    else put('c', [A[0] * h / 3, A[1] * h / 3, dx - B[0] * h / 3, dy - B[1] * h / 3, dx, dy]);
+  }
+  return text + (closed ? 'z' : '');
+}
