@@ -1,0 +1,56 @@
+# Tests the page, and keeps the finished files for cad2tools.org.
+#
+# This repo publishes nothing itself and has no keys. The home page's repo looks here every 2 hours and publishes the
+# newest page from main, so a merge puts the page online.
+name: Web page
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Test in ${{ matrix.browser }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, firefox, webkit] # webkit is Safari's engine
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run test:engine
+        if: matrix.browser == 'chrome'
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+        if: matrix.browser != 'chrome' # GitHub's computers already have Chrome
+      - run: npm run test:page
+        env:
+          BROWSERS: ${{ matrix.browser }}
+
+  page:
+    name: Keep the finished page
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Copy the page, and note which version it is
+        run: |
+          cp -R web _site
+          cp LICENSE _site/LICENSE.txt
+          printf '{"commit": "%s"}\n' "$GITHUB_SHA" > _site/site-info.json
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site

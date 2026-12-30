@@ -2,8 +2,6 @@
 
 Turns a CAD file into a line drawing with a clear background, saved as an SVG or a PNG. It runs in a web browser, and the CAD never leaves the computer.
 
-**Not published yet.** There is no license yet either: Bill still has to pick one.
-
 ## Try it
 
 You need [Node](https://nodejs.org) 22 or newer. There is nothing to build.
@@ -51,3 +49,11 @@ The page tests use the Chrome that is already on the computer, without opening a
 - Lettering is found by its shape. It takes three or more letters on one face, so a shorter logo can still leave marks.
 - Motor caps with many small steps still get a few loose ticks.
 - Models over 12 million triangles, or 6 million different ones, are refused with a message. In Chrome on an M-series Mac, 11.5 million took about 3 seconds. Slower computers aren't tested.
+
+## How it gets online
+
+Every merge to `main` tests the page in Chrome, Firefox and Safari's engine, then keeps the finished files. The repo behind [cad2tools.org](https://cad2tools.org) checks for a new version every 2 hours and publishes it.
+
+## License
+
+The code is under the [MIT license](LICENSE). The fonts and borrowed code have their own licenses, listed in [`web/licenses.txt`](web/licenses.txt).
